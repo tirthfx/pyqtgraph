@@ -1,6 +1,7 @@
 import warnings
 
 import numpy as np
+import pytest
 
 import pyqtgraph as pg
 from pyqtgraph.Qt import QtGui
@@ -253,3 +254,47 @@ def test_dataBounds_curve_and_scatter():
     assert item.dataBounds(0)[1] == 10
 
     w.close()
+
+
+class _LabelIndexedSequence:
+    """Sequence whose [] is a label lookup (like a pandas Series with a
+    non-integer index): iterating works, but obj[0] raises KeyError."""
+    def __init__(self, values, labels):
+        self._values = list(values)
+        self._labels = list(labels)
+
+    def __len__(self):
+        return len(self._values)
+
+    def __iter__(self):
+        return iter(self._values)
+
+    def __getitem__(self, key):
+        return self._values[self._labels.index(key)]
+
+    def __array__(self, dtype=None, copy=None):
+        return np.array(self._values, dtype=dtype)
+
+
+def test_label_indexed_sequence():
+    y = _LabelIndexedSequence([3., 1., 2.], labels=['a', 'b', 'c'])
+    x = _LabelIndexedSequence([0., 1., 2.], labels=['a', 'b', 'c'])
+
+    pdi = pg.PlotDataItem(y)
+    assert np.array_equal(pdi.getData()[1], [3., 1., 2.])
+
+    pdi = pg.PlotDataItem(x, y)
+    xdata, ydata = pdi.getData()
+    assert np.array_equal(xdata, [0., 1., 2.])
+    assert np.array_equal(ydata, [3., 1., 2.])
+
+
+def test_pandas_series_with_datetime_index():
+    pd = pytest.importorskip("pandas")
+    s = pd.Series(np.arange(10.), index=pd.date_range("2025-01-01", periods=10))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        pdi = pg.PlotDataItem(s)
+        assert np.array_equal(pdi.getData()[1], np.arange(10.))
+        pdi = pg.PlotDataItem(np.arange(10.), s)
+        assert np.array_equal(pdi.getData()[1], np.arange(10.))

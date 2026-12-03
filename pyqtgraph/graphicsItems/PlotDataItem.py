@@ -1856,7 +1856,9 @@ def dataType(obj) -> str:
     elif isinstance(obj, dict):
         type_ = 'dictOfLists'
     elif np.iterable(obj):
-        first = obj[0]
+        # use iteration rather than obj[0]: for a pandas Series, obj[0] is a
+        # label lookup, which fails when the index doesn't contain 0
+        first = next(iter(obj))
         if isinstance(obj, np.ndarray):
             if obj.ndim == 1:
                 type_ = 'listOfValues' if obj.dtype.names is None else 'recarray'
